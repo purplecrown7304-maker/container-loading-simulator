@@ -11,6 +11,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ADMIN_ACCESS_EVENT, isAdminSession, loginAdmin, logoutAdmin, readAdminSessionExpiry } from './adminAccess';
 import AdminMemberManager from './AdminMemberManager';
 import MemberRecoveryPanel from './MemberRecoveryPanel';
+import UserManual from './UserManual';
 import { exportLoadingDiagnostics } from './diagnosticExport';
 import { LOCAL_OPERATOR_EVENT, logoutLocalOperator, readLocalOperator, type LocalOperator } from './localOperator';
 import {
@@ -38,6 +39,7 @@ export default function ReferenceWorkspaceBar() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const [loginRole, setLoginRole] = useState<LoginRole>('member');
   const [memberMode, setMemberMode] = useState<MemberMode>('login');
   const [operator, setOperator] = useState<LocalOperator | null>(() => readSupabaseMember());
@@ -338,6 +340,13 @@ export default function ReferenceWorkspaceBar() {
                 <span aria-hidden="true"><StudioIcon name="reset" /></span><div><b>{uiT("전체 초기화")}</b><small>{uiT("현재 작업의 화물과 적재 결과를 초기화")}</small></div>
               </button>
             </section>
+
+            <section data-menu-section="help">
+              <strong>{uiT("도움말")}</strong>
+              <button data-menu-action="user-manual" type="button" onClick={() => runAndClose(() => setManualOpen(true))}>
+                <span aria-hidden="true"><StudioIcon name="report" /></span><div><b>{uiT("사용 매뉴얼")}</b><small>{uiT("단계별 사용 방법과 메뉴 설명 보기")}</small></div>
+              </button>
+            </section>
           </nav>}
         </div>
       </div>
@@ -378,6 +387,7 @@ export default function ReferenceWorkspaceBar() {
         </button>}
       </form>
     </div>}
+    <UserManual open={manualOpen} onClose={() => setManualOpen(false)} />
     {isAdmin && membersOpen && <AdminMemberManager open={membersOpen} onClose={closeMemberManager} onAuthExpired={renewAdminSession} />}
   </>;
 }

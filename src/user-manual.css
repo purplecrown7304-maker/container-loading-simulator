@@ -1,0 +1,151 @@
+.user-manual-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 6200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(24 30 40 / 36%);
+}
+
+.user-manual-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(980px, 100%);
+  height: min(720px, calc(100dvh - 48px));
+  overflow: hidden;
+  border: 1px solid var(--studio-line, #e3e6eb);
+  border-radius: 16px;
+  background: var(--studio-surface, #fff);
+  color: var(--studio-ink, #202630);
+  box-shadow: var(--studio-dialog-shadow, 0 24px 64px rgb(24 30 40 / 16%));
+  font-family: var(--studio-font, 'Pretendard Variable', 'Malgun Gothic', sans-serif);
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: normal;
+}
+
+.user-manual-dialog:focus { outline: none; }
+
+.user-manual-header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--studio-line, #e3e6eb);
+}
+
+.user-manual-header h2 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.35; }
+.user-manual-header p { margin: 4px 0 0; color: var(--studio-secondary, #535d6a); font-size: 13px; }
+
+.user-manual-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--studio-line, #e3e6eb);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.user-manual-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); flex: 1; min-height: 0; }
+
+.user-manual-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+  padding: 16px 12px;
+  border-right: 1px solid var(--studio-line, #e3e6eb);
+  background: var(--studio-subtle, #f6f7f9);
+}
+
+.user-manual-toc button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--studio-secondary, #535d6a);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.user-manual-toc button span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e6e9ee;
+  color: var(--studio-secondary, #535d6a);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.user-manual-toc button:hover { background: #eceff3; }
+.user-manual-toc button.active { background: var(--studio-surface, #fff); color: var(--studio-ink, #202630); font-weight: 700; box-shadow: 0 1px 4px rgb(15 23 42 / 10%); }
+.user-manual-toc button.active span { background: var(--studio-ink, #202630); color: #fff; }
+
+.user-manual-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 24px 28px; }
+.user-manual-body:focus { outline: none; }
+.user-manual-body h3 { margin: 0 0 12px; font-size: 20px; font-weight: 600; line-height: 1.35; }
+.user-manual-body h4 { margin: 22px 0 8px; font-size: 15px; font-weight: 700; }
+.user-manual-intro { margin: 0; color: var(--studio-secondary, #535d6a); }
+.user-manual-body ul { display: grid; gap: 8px; margin: 0; padding: 0 0 0 18px; }
+.user-manual-body li { padding-left: 2px; }
+
+.user-manual-label {
+  padding: 1px 6px;
+  border: 1px solid var(--studio-line, #e3e6eb);
+  border-radius: 6px;
+  background: var(--studio-subtle, #f6f7f9);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.user-manual-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--studio-line, #e3e6eb);
+}
+
+.user-manual-pager button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--studio-line, #e3e6eb);
+  border-radius: 10px;
+  background: var(--studio-surface, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.user-manual-pager button.primary { border-color: var(--studio-ink, #202630); background: var(--studio-ink, #202630); color: #fff; }
+
+.user-manual-dialog button:focus-visible { outline: 2px solid #3b6fd4; outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .user-manual-layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .user-manual-toc { flex-direction: row; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--studio-line, #e3e6eb); }
+  .user-manual-toc button { flex: none; }
+}
