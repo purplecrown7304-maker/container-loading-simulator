@@ -10,6 +10,7 @@ import LoadingRulesSelector from './LoadingRulesSelector';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ADMIN_ACCESS_EVENT, isAdminSession, loginAdmin, logoutAdmin, readAdminSessionExpiry } from './adminAccess';
 import AdminMemberManager from './AdminMemberManager';
+import MemberRecoveryPanel from './MemberRecoveryPanel';
 import { exportLoadingDiagnostics } from './diagnosticExport';
 import { LOCAL_OPERATOR_EVENT, logoutLocalOperator, readLocalOperator, type LocalOperator } from './localOperator';
 import {
@@ -28,7 +29,7 @@ import './member-auth.css';
 import { OPEN_COMPANY_WORKSPACE_EVENT } from './company/events';
 
 type LoginRole = 'member' | 'admin';
-type MemberMode = 'login' | 'signup';
+type MemberMode = 'login' | 'signup' | 'recovery';
 
 export default function ReferenceWorkspaceBar() {
   useUiLanguage();
@@ -47,6 +48,7 @@ export default function ReferenceWorkspaceBar() {
   const [adminId, setAdminId] = useState('admin');
   const [adminPassword, setAdminPassword] = useState('');
   const [loginMessage, setLoginMessage] = useState('');
+  const [loginNotice, setLoginNotice] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
@@ -106,6 +108,21 @@ export default function ReferenceWorkspaceBar() {
   const changeLoginRole = (role: LoginRole) => {
     setLoginRole(role);
     setLoginMessage('');
+    setLoginNotice('');
+  };
+
+  const changeMemberMode = (mode: MemberMode) => {
+    setMemberMode(mode);
+    setLoginMessage('');
+    setLoginNotice('');
+  };
+
+  const finishPasswordReset = (email: string) => {
+    setMemberEmail(email);
+    setMemberPassword('');
+    setMemberMode('login');
+    setLoginMessage('');
+    setLoginNotice('비밀번호를 변경했습니다. 새 비밀번호로 로그인하세요.');
   };
 
   const openLogin = () => {
@@ -114,6 +131,7 @@ export default function ReferenceWorkspaceBar() {
     setLoginRole('member');
     setMemberMode('login');
     setLoginMessage('');
+    setLoginNotice('');
     setMemberPassword('');
     setAdminPassword('');
     setLoginOpen(true);
@@ -122,7 +140,8 @@ export default function ReferenceWorkspaceBar() {
 
   const submitLogin = async (event: FormEvent) => {
     event.preventDefault();
-    if (loginBusy) return;
+    if (loginBusy || (loginRole === 'member' && memberMode === 'recovery')) return;
+    setLoginNotice('');
     setLoginBusy(true);
 
     try {
@@ -336,23 +355,27 @@ export default function ReferenceWorkspaceBar() {
 
         {loginRole === 'member' ? <>
           <div className="member-auth-mode" role="tablist" aria-label={uiT("회원 인증 방식")}>
-            <button type="button" className={memberMode === 'login' ? 'active' : ''} onClick={() => { setMemberMode('login'); setLoginMessage(''); }}>{uiT("로그인")}</button>
-            <button type="button" className={memberMode === 'signup' ? 'active' : ''} onClick={() => { setMemberMode('signup'); setLoginMessage(''); }}>{uiT("회원가입")}</button>
+            <button type="button" className={memberMode === 'login' ? 'active' : ''} onClick={() => changeMemberMode('login')}>{uiT("로그인")}</button>
+            <button type="button" className={memberMode === 'signup' ? 'active' : ''} onClick={() => changeMemberMode('signup')}>{uiT("회원가입")}</button>
           </div>
+          {memberMode === 'recovery' ? <MemberRecoveryPanel initialEmail={memberEmail} onBack={() => changeMemberMode('login')} onPasswordReset={finishPasswordReset} /> : <>
           {memberMode === 'signup' && <label>{uiT("회원 이름")}<input autoFocus value={operatorName} onChange={event => setOperatorName(event.target.value)} placeholder={uiT("예: 박 작업자")} maxLength={30} /></label>}
           <label>{uiT("이메일")}<input type="email" autoFocus={memberMode === 'login'} autoComplete="email" value={memberEmail} onChange={event => setMemberEmail(event.target.value)} placeholder="name@example.com" /></label>
           <label>{uiT("비밀번호")}<input type="password" autoComplete={memberMode === 'signup' ? 'new-password' : 'current-password'} value={memberPassword} onChange={event => setMemberPassword(event.target.value)} minLength={8} /></label>
           <p>{memberMode === 'signup' ? uiT("회원정보는 이 적재 시스템 전용 Supabase 회원 DB에 저장됩니다. 기존 로컬 회원 데이터는 첫 로그인 때 새 계정 범위로 복사합니다.") : uiT("Supabase 회원 계정으로 로그인하면 같은 회원정보를 다른 기기에서도 사용할 수 있습니다.")}</p>
+          {memberMode === 'login' && <button type="button" className="member-recovery-link" onClick={() => changeMemberMode('recovery')}>{uiT("아이디·비밀번호 찾기")}</button>}
+          </>}
         </> : <>
           <label>{uiT("관리자 ID")}<input autoComplete="username" value={adminId} onChange={event => setAdminId(event.target.value)} /></label>
           <label>{uiT("비밀번호")}<input type="password" autoComplete="current-password" value={adminPassword} onChange={event => setAdminPassword(event.target.value)} autoFocus /></label>
           <p>{uiT("관리자 로그인 시 관리자 전용 설정과 관리 기능을 사용할 수 있습니다.")}</p>
         </>}
 
+        {loginNotice && <div className="member-recovery-notice" role="status">{uiT(loginNotice)}</div>}
         {loginMessage && <div className="unified-login-error" role="alert">{uiT(loginMessage)}</div>}
-        <button className="local-login-submit" type="submit" disabled={loginBusy || (loginRole === 'member' ? memberSubmitDisabled : !adminId.trim() || !adminPassword)}>
+        {!(loginRole === 'member' && memberMode === 'recovery') && <button className="local-login-submit" type="submit" disabled={loginBusy || (loginRole === 'member' ? memberSubmitDisabled : !adminId.trim() || !adminPassword)}>
           {loginBusy ? uiT("확인 중…") : loginRole === 'member' ? (memberMode === 'signup' ? uiT("회원가입") : uiT("회원 로그인")) : uiT("관리자 로그인")}
-        </button>
+        </button>}
       </form>
     </div>}
     {isAdmin && membersOpen && <AdminMemberManager open={membersOpen} onClose={closeMemberManager} onAuthExpired={renewAdminSession} />}

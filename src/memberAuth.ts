@@ -80,6 +80,10 @@ function apiMessage(error: string | undefined, fallback: string) {
   if (error === 'invalid_credentials') return '이메일 또는 비밀번호가 올바르지 않습니다.';
   if (error === 'member_inactive') return '사용이 중지된 회원입니다.';
   if (error === 'member_auth_required') return '회원 로그인이 만료되었습니다.';
+  if (error === 'invalid_reset_code') return '인증코드가 올바르지 않거나 만료되었습니다.';
+  if (error === 'reset_attempts_exceeded') return '인증코드를 여러 번 잘못 입력했습니다. 코드를 다시 받으세요.';
+  if (error === 'mail_not_configured') return '메일 발송 설정이 완료되지 않았습니다. 관리자에게 문의하세요.';
+  if (error === 'mail_send_failed') return '인증코드 메일을 보내지 못했습니다. 잠시 후 다시 시도하세요.';
   return fallback;
 }
 
@@ -151,6 +155,51 @@ export async function loginMember(email: string, password: string): Promise<Memb
     return { ok: true, member: saveMemberSession(data) };
   } catch {
     return { ok: false, message: 'Supabase 회원 서버에 연결하지 못했습니다.' };
+  }
+}
+
+export type MemberRecoveryResult = { ok: boolean; message?: string; emails?: string[] };
+
+const RECOVERY_OFFLINE = 'Supabase 회원 서버에 연결하지 못했습니다.';
+
+/** 아이디(가입 이메일) 찾기: 서버가 일부를 가린 이메일만 돌려준다. */
+export async function findMemberId(displayName: string): Promise<MemberRecoveryResult> {
+  const name = displayName.trim();
+  if (name.length < 2) return { ok: false, message: '회원 이름을 2자 이상 입력하세요.' };
+  try {
+    const { response, data } = await postMemberAction({ action: 'find_id', displayName: name });
+    const emails = (data as { emails?: unknown }).emails;
+    if (!response.ok || !data.ok || !Array.isArray(emails)) return { ok: false, message: apiMessage(data.error, '아이디를 찾지 못했습니다.') };
+    return { ok: true, emails: emails.filter((email): email is string => typeof email === 'string') };
+  } catch {
+    return { ok: false, message: RECOVERY_OFFLINE };
+  }
+}
+
+/** 가입 여부와 관계없이 같은 응답을 받는다. 실제 코드는 가입된 이메일로만 발송된다. */
+export async function requestPasswordReset(email: string): Promise<MemberRecoveryResult> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail.includes('@')) return { ok: false, message: '이메일 주소를 확인하세요.' };
+  try {
+    const { response, data } = await postMemberAction({ action: 'request_password_reset', email: normalizedEmail });
+    if (!response.ok || !data.ok) return { ok: false, message: apiMessage(data.error, '인증코드를 요청하지 못했습니다.') };
+    return { ok: true };
+  } catch {
+    return { ok: false, message: RECOVERY_OFFLINE };
+  }
+}
+
+export async function resetMemberPassword(email: string, code: string, password: string): Promise<MemberRecoveryResult> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const normalizedCode = code.trim();
+  if (!/^[0-9]{6}$/.test(normalizedCode)) return { ok: false, message: '인증코드 6자리를 입력하세요.' };
+  if (password.length < 8) return { ok: false, message: '비밀번호는 8자 이상 입력하세요.' };
+  try {
+    const { response, data } = await postMemberAction({ action: 'reset_password', email: normalizedEmail, code: normalizedCode, password });
+    if (!response.ok || !data.ok) return { ok: false, message: apiMessage(data.error, '비밀번호를 변경하지 못했습니다.') };
+    return { ok: true };
+  } catch {
+    return { ok: false, message: RECOVERY_OFFLINE };
   }
 }
 

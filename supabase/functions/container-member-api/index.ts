@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { handleCompanyAction } from "../_shared/companyAction.ts";
+import { handleMemberRecoveryAction, isRecoveryAction, type RecoveryStore } from "../_shared/memberRecoveryAction.ts";
 
 const PASSWORD_ITERATIONS = 180000;
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -57,6 +58,44 @@ function publicMember(row: { id: string; email: string; display_name: string; st
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function randomCode() {
+  const value = crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000;
+  return String(value).padStart(6, "0");
+}
+
+/** Sends the reset code with Resend. Returns null when mail is not configured. */
+function resetCodeMailer() {
+  const apiKey = Deno.env.get("RESEND_API_KEY") ?? "";
+  const from = Deno.env.get("MEMBER_MAIL_FROM") ?? Deno.env.get("DIAGNOSTIC_MAIL_FROM") ?? "";
+  if (!apiKey || !from) return null;
+  return async (email: string, code: string) => {
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from,
+          to: [email],
+          subject: `[Load Studio] 비밀번호 재설정 인증코드 ${code}`,
+          text: [
+            `Load Studio 비밀번호 재설정 인증코드: ${code}`,
+            "10분 안에 로그인 화면의 비밀번호 찾기에 입력하세요.",
+            "직접 요청하지 않았다면 이 메일을 무시하세요. 비밀번호는 바뀌지 않습니다.",
+            "",
+            `Load Studio password reset code: ${code}`,
+            "Enter it within 10 minutes. If you did not request this, ignore this email.",
+          ].join("\n"),
+        }),
+      });
+      if (!response.ok) console.error("Resend member reset mail failed", response.status, await response.text().catch(() => ""));
+      return response.ok;
+    } catch (error) {
+      console.error("Resend member reset mail failed", error);
+      return false;
+    }
+  };
 }
 
 Deno.serve(async (req: Request) => {
@@ -165,6 +204,48 @@ Deno.serve(async (req: Request) => {
   if (action === "logout") {
     if (tokenHash) await db.from("loading_member_sessions").delete().eq("token_hash", tokenHash);
     return json({ ok: true });
+  }
+
+  if (isRecoveryAction(action)) {
+    const store: RecoveryStore = {
+      findActiveEmailsByName: async displayName => {
+        const { data, error } = await db.from("loading_members").select("email")
+          .eq("display_name", displayName).eq("status", "active").order("created_at").limit(5);
+        if (error) throw new Error(error.message);
+        return (data ?? []).map(row => String(row.email));
+      },
+      findMemberByEmail: async email => {
+        const { data, error } = await db.from("loading_members").select("id,email,status").eq("email", email).maybeSingle();
+        if (error) throw new Error(error.message);
+        return data ?? null;
+      },
+      readReset: async memberId => {
+        const { data, error } = await db.from("loading_member_password_resets")
+          .select("member_id,code_hash,expires_at,attempts,created_at").eq("member_id", memberId).maybeSingle();
+        if (error) throw new Error(error.message);
+        return data ?? null;
+      },
+      saveReset: async row => !(await db.from("loading_member_password_resets").upsert(row, { onConflict: "member_id" })).error,
+      setResetAttempts: async (memberId, attempts) => {
+        await db.from("loading_member_password_resets").update({ attempts }).eq("member_id", memberId);
+      },
+      deleteReset: async memberId => {
+        await db.from("loading_member_password_resets").delete().eq("member_id", memberId);
+      },
+      setPassword: async (memberId, salt, hash, iterations, updatedAt) => !(await db.from("loading_members").update({
+        password_salt: salt, password_hash: hash, password_iterations: iterations, updated_at: updatedAt,
+      }).eq("id", memberId)).error,
+      deleteSessions: async memberId => {
+        await db.from("loading_member_sessions").delete().eq("member_id", memberId);
+      },
+    };
+    const result = await handleMemberRecoveryAction(body, {
+      store, sha256, randomHex, randomCode, passwordHash,
+      passwordIterations: PASSWORD_ITERATIONS,
+      sendCode: resetCodeMailer(),
+      now: () => Date.now(),
+    });
+    return json(result.body, result.status);
   }
 
   if (!authenticatedMember) return json({ error: "member_auth_required" }, 401);
