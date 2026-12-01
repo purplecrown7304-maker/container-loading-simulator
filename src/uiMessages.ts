@@ -3,6 +3,7 @@ import { uiMessagesPalletWorkGrid } from './uiMessagesPalletWorkGrid';
 import { uiMessagesCompany } from './uiMessagesCompany';
 import { uiMessagesAdminMembers } from './uiMessagesAdminMembers';
 import { uiMessagesMemberRecovery } from './uiMessagesMemberRecovery';
+import { uiMessagesUserManual } from './uiMessagesUserManual';
 import { uiMessagesStaging } from './uiMessagesStaging';
 import { uiMessagesPalletCatalog } from './uiMessagesPalletCatalog';
 import { uiMessagesEngine } from './uiMessagesEngine';
@@ -2683,6 +2684,7 @@ export const uiMessages: Readonly<Record<string, readonly [string, string]>> = {
   ...uiMessagesCompany,
   ...uiMessagesAdminMembers,
   ...uiMessagesMemberRecovery,
+  ...uiMessagesUserManual,
   ...uiMessagesStaging,
   ...uiMessagesPalletCatalog,
   ...uiMessagesVehicleSplit,
